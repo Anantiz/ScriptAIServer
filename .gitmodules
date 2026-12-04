@@ -1,0 +1,3 @@
+[submodule "content/script_ai"]
+	path = content/script_ai
+	url = https://github.com/Anantiz/ScripAiApp.git

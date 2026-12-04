@@ -1,0 +1,42 @@
+services:
+  script-ai-uvicorn:
+    container_name: script-ai-uvicorn
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - ./content/script_ai:/app
+    networks:
+      - scriptnet
+    expose:
+      - "${COMPUTATIONAL_SERVER_PORT}"
+    restart: unless-stopped
+    env_file:
+      - .env
+    entrypoint: >
+      sh -c "pip install --no-cache-dir -r requirements.txt && python3 app/main.py"
+
+  nginx:
+    build: ./content/nginx  # Use custom Dockerfile
+    container_name: nginx
+    ports:
+      - "443:443"
+    volumes:
+      - ./content/nginx/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
+      - ./content/static:/usr/share/nginx/html:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      - scriptnet
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: >
+      sh -c "envsubst '
+        $$NGINX_SERVER_NAME
+        $$COMPUTATIONAL_SERVER_NAME
+        $$COMPUTATIONAL_SERVER_PORT
+      ' < /etc/nginx/templates/nginx.conf.template > /etc/nginx/nginx.conf
+      && exec nginx -g 'daemon off;'"
+
+networks:
+  scriptnet:
+    driver: bridge

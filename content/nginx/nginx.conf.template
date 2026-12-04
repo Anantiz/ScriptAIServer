@@ -1,0 +1,84 @@
+events {
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    # Timeout settings for all servers
+    proxy_connect_timeout 600s;
+    proxy_send_timeout 600s;
+    proxy_read_timeout 600s;
+    send_timeout 600s;
+    keepalive_timeout 600s;
+    client_body_timeout 600s;
+    client_header_timeout 600s;
+
+    server {
+        listen 443 ssl;
+        server_name ${NGINX_SERVER_NAME};
+
+        ssl_certificate /etc/nginx/certs/fullchain.pem;
+        ssl_certificate_key /etc/nginx/certs/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_prefer_server_ciphers on;
+
+        root /usr/share/nginx/html;
+        index index.html;
+
+        # Serve favicon
+        location = /favicon.ico {
+            root /usr/share/nginx/html;
+            access_log off;
+            log_not_found off;
+        }
+
+        # Serve static files directly (js, css, favicon, etc)
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        # Serve static assets
+        location /static/ {
+            alias /usr/share/nginx/html/static/;
+        }
+
+        # Proxy API endpoints with specific timeouts
+        location = /health {
+            proxy_pass http://${COMPUTATIONAL_SERVER_NAME}:${COMPUTATIONAL_SERVER_PORT}/health;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+        location = /auth {
+            proxy_pass http://${COMPUTATIONAL_SERVER_NAME}:${COMPUTATIONAL_SERVER_PORT}/auth;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+        location = /logout {
+            proxy_pass http://${COMPUTATIONAL_SERVER_NAME}:${COMPUTATIONAL_SERVER_PORT}/logout;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        }
+        location = /generate {
+            proxy_pass http://${COMPUTATIONAL_SERVER_NAME}:${COMPUTATIONAL_SERVER_PORT}/generate;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+            # Specific timeouts for this long-running endpoint
+            proxy_connect_timeout 600s;
+            proxy_send_timeout 600s;
+            proxy_read_timeout 600s;
+        }
+    }
+
+    # HTTP to HTTPS redirect
+    server {
+        listen 80;
+        server_name _;
+        return 301 https://$host$request_uri;
+    }
+}
